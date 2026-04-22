@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Bhai ka Temp Mail Tool</title>
+    <style>
+        body { font-family: sans-serif; background: #121212; color: white; padding: 40px; text-align: center; }
+        .container { max-width: 800px; margin: auto; background: #1e1e1e; padding: 20px; border-radius: 10px; }
+        button { background: #007bff; color: white; border: none; padding: 10px 20px; cursor: pointer; border-radius: 5px; margin: 10px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; color: #ddd; }
+        th, td { border: 1px solid #333; padding: 10px; font-size: 12px; text-align: left; }
+        textarea { width: 100%; height: 150px; background: #000; color: #0f0; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🚀 Bulk Temp Mail Gen</h1>
+    <p>Kitni emails chahiye?</p>
+    <input type="number" id="count" value="10" style="padding: 5px; border-radius: 5px;">
+    <button onclick="startGenerating()">Generate & Export CSV</button>
+    
+    <div id="status">Ready...</div>
+    
+    <table id="resultTable">
+        <thead>
+            <tr>
+                <th>Email</th>
+                <th>Access Token</th>
+            </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+    </table>
+</div>
+
+<script>
+    async function startGenerating() {
+        const count = document.getElementById('count').value;
+        const status = document.getElementById('status');
+        const tableBody = document.getElementById('tableBody');
+        const baseUrl = "https://mail.tm";
+        
+        let results = "Email,Password,Token\n";
+        tableBody.innerHTML = "";
+        
+        try {
+            status.innerText = "Domain le raha hoon...";
+            const domRes = await fetch(`${baseUrl}/domains`);
+            const domData = await domRes.json();
+            const domain = domData['hydra:member'][0].domain;
+
+            for(let i=0; i<count; i++) {
+                status.innerText = `Generating: ${i+1}/${count}`;
+                const user = `user_${Math.random().toString(36).substring(7)}@${domain}`;
+                const pass = "Pass123!";
+
+                // 1. Create Account
+                await fetch(`${baseUrl}/accounts`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({address: user, password: pass})
+                });
+
+                // 2. Get Token
+                const tkRes = await fetch(`${baseUrl}/token`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({address: user, password: pass})
+                });
+                const tkData = await tkRes.json();
+                const token = tkData.token;
+
+                // Add to UI
+                tableBody.innerHTML += `<tr><td>${user}</td><td>${token.substring(0,20)}...</td></tr>`;
+                results += `${user},${pass},${token}\n`;
+                
+                // Chhota delay API limits ke liye
+                await new Promise(r => setTimeout(r, 1000));
+            }
+
+            status.innerText = "Download Ready!";
+            downloadCSV(results);
+
+        } catch (err) {
+            status.innerText = "Error: " + err.message;
+        }
+    }
+
+    function downloadCSV(csvContent) {
+        const blob = new Blob([csvContent], { type: 'text/csv' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'temp_mails_with_tokens.csv';
+        a.click();
+    }
+</script>
+
+</body>
+</html>
